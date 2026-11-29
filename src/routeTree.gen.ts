@@ -12,6 +12,10 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ConviteRouteImport } from './routes/convite'
 import { Route as SuccessRouteImport } from './routes/success'
+import { Route as PaymentSuccessRouteImport } from './routes/payment/success'
+import { Route as PaymentFailureRouteImport } from './routes/payment/failure'
+import { Route as PaymentPendingRouteImport } from './routes/payment/pending'
+import { Route as ApiWebhooksMercadopagoRouteImport } from './routes/api/webhooks/mercadopago'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -28,35 +32,93 @@ const SuccessRoute = SuccessRouteImport.update({
   path: '/success',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PaymentSuccessRoute = PaymentSuccessRouteImport.update({
+  id: '/payment/success',
+  path: '/payment/success',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PaymentFailureRoute = PaymentFailureRouteImport.update({
+  id: '/payment/failure',
+  path: '/payment/failure',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PaymentPendingRoute = PaymentPendingRouteImport.update({
+  id: '/payment/pending',
+  path: '/payment/pending',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiWebhooksMercadopagoRoute = ApiWebhooksMercadopagoRouteImport.update({
+  id: '/api/webhooks/mercadopago',
+  path: '/api/webhooks/mercadopago',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/convite': typeof ConviteRoute
   '/success': typeof SuccessRoute
+  '/payment/success': typeof PaymentSuccessRoute
+  '/payment/failure': typeof PaymentFailureRoute
+  '/payment/pending': typeof PaymentPendingRoute
+  '/api/webhooks/mercadopago': typeof ApiWebhooksMercadopagoRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/convite': typeof ConviteRoute
   '/success': typeof SuccessRoute
+  '/payment/success': typeof PaymentSuccessRoute
+  '/payment/failure': typeof PaymentFailureRoute
+  '/payment/pending': typeof PaymentPendingRoute
+  '/api/webhooks/mercadopago': typeof ApiWebhooksMercadopagoRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/convite': typeof ConviteRoute
   '/success': typeof SuccessRoute
+  '/payment/success': typeof PaymentSuccessRoute
+  '/payment/failure': typeof PaymentFailureRoute
+  '/payment/pending': typeof PaymentPendingRoute
+  '/api/webhooks/mercadopago': typeof ApiWebhooksMercadopagoRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/convite' | '/success'
+  fullPaths:
+    | '/'
+    | '/convite'
+    | '/success'
+    | '/payment/success'
+    | '/payment/failure'
+    | '/payment/pending'
+    | '/api/webhooks/mercadopago'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/convite' | '/success'
-  id: '__root__' | '/' | '/convite' | '/success'
+  to:
+    | '/'
+    | '/convite'
+    | '/success'
+    | '/payment/success'
+    | '/payment/failure'
+    | '/payment/pending'
+    | '/api/webhooks/mercadopago'
+  id:
+    | '__root__'
+    | '/'
+    | '/convite'
+    | '/success'
+    | '/payment/success'
+    | '/payment/failure'
+    | '/payment/pending'
+    | '/api/webhooks/mercadopago'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ConviteRoute: typeof ConviteRoute
   SuccessRoute: typeof SuccessRoute
+  PaymentSuccessRoute: typeof PaymentSuccessRoute
+  PaymentFailureRoute: typeof PaymentFailureRoute
+  PaymentPendingRoute: typeof PaymentPendingRoute
+  ApiWebhooksMercadopagoRoute: typeof ApiWebhooksMercadopagoRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -82,6 +144,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SuccessRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/payment/success': {
+      id: '/payment/success'
+      path: '/payment/success'
+      fullPath: '/payment/success'
+      preLoaderRoute: typeof PaymentSuccessRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/payment/failure': {
+      id: '/payment/failure'
+      path: '/payment/failure'
+      fullPath: '/payment/failure'
+      preLoaderRoute: typeof PaymentFailureRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/payment/pending': {
+      id: '/payment/pending'
+      path: '/payment/pending'
+      fullPath: '/payment/pending'
+      preLoaderRoute: typeof PaymentPendingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/webhooks/mercadopago': {
+      id: '/api/webhooks/mercadopago'
+      path: '/api/webhooks/mercadopago'
+      fullPath: '/api/webhooks/mercadopago'
+      preLoaderRoute: typeof ApiWebhooksMercadopagoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -89,6 +179,10 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ConviteRoute: ConviteRoute,
   SuccessRoute: SuccessRoute,
+  PaymentSuccessRoute: PaymentSuccessRoute,
+  PaymentFailureRoute: PaymentFailureRoute,
+  PaymentPendingRoute: PaymentPendingRoute,
+  ApiWebhooksMercadopagoRoute: ApiWebhooksMercadopagoRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

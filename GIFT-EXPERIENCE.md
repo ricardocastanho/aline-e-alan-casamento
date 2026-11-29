@@ -34,7 +34,7 @@ For photo replacements, add the photo under `public/gifts` and update the corres
 2. Click **Confirmar presença**, enter a distinct test name, and send the RSVP. A personalized link can also provide the guest and companions.
 3. Check the thank-you message and attendance summary. The gift catalog also appears when nobody is attending.
 4. Select Cafezinho dos noivos and Almoço de domingo. The total should be **R$ 180,00**.
-5. Click **Presentear os noivos**. The final screen confirms the gifts and explains that no payment has been made.
+5. Click **Presentear os noivos**. The final screen confirms the gifts and shows **Pagar presentes** when there are pending selections.
 6. Reload the same success-page address in the same browser. The saved pending gifts should be selected.
 7. Remove the coffee and save again. The total should be **R$ 150,00**, with no duplicate selection.
 8. Click **Agora não**. Pending choices are cleared, without changing any paid gifts.
@@ -44,7 +44,22 @@ The private browser cookie is required to revisit or edit an existing response. 
 
 ## Payment
 
-No payment provider, checkout, or charge is implemented. Pending selections contain stored price snapshots and can be read by a future authorized payment flow. Paid selections cannot be removed or repriced by guest selection updates.
+Checkout Pro (Mercado Pago) is integrated for pending gift selections.
+
+- Migration: `drizzle/migrations/0002_payments.sql` (`payments` table, `gift_selections.payment_id`, prepare/finalize/apply RPCs).
+- Server: `src/lib/payments.functions.ts`, `src/lib/mercadopago.server.ts`, webhook at `/api/webhooks/mercadopago`.
+- Return pages: `/payment/success`, `/payment/failure`, `/payment/pending` (truth from our DB via `external_reference`).
+- Env: `MERCADO_PAGO_ACCESS_TOKEN`, `MERCADO_PAGO_WEBHOOK_SECRET`, `APP_URL` (see `.env.example`).
+
+### Local testing with sandbox
+
+1. Create a Mercado Pago application and use **test** credentials / test users.
+2. Set `MERCADO_PAGO_ACCESS_TOKEN` to the test access token and `MERCADO_PAGO_WEBHOOK_SECRET` from Webhooks → Configure notification.
+3. Expose local `:8080` with a tunnel (Cloudflare Tunnel or ngrok). Set `APP_URL` to that HTTPS origin (no trailing slash).
+4. Apply migration `0002_payments.sql` to the database.
+5. RSVP, select gifts, click **Pagar presentes**, complete checkout as a test buyer.
+6. Simulate outcomes with test cards / Pix: approved → selections `paid`; pending Pix → stay `pending` until paid; rejected → payment `rejected`, selections remain retryable as `pending`.
+7. Confirm duplicate webhook deliveries do not un-pay an already approved payment; invalid `x-signature` returns 401.
 
 ## Verification
 

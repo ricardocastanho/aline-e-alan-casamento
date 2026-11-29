@@ -3,10 +3,13 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { z } from "zod";
 import { Check, CheckCircle2, Gift, Heart, Loader2, ArrowLeft } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { formatMoney, selectionTotal } from "@/lib/gifts";
 import { getGiftExperience, saveGiftSelection } from "@/lib/gifts.functions";
+import { createGiftCheckout } from "@/lib/payments.functions";
+import { paymentStatusLabel } from "@/lib/payments";
 
 export const Route = createFileRoute("/success")({
   validateSearch: (search) => z.object({ guestId: z.string().uuid().optional().catch(undefined) }).parse(search),
@@ -42,10 +45,12 @@ type Experience = Extract<Awaited<ReturnType<typeof getGiftExperience>>, { ok: t
 function GiftPicker({ experience, guestId }: { experience: Experience; guestId: string }) {
   const save = useServerFn(saveGiftSelection);
   const load = useServerFn(getGiftExperience);
+  const checkout = useServerFn(createGiftCheckout);
   const [selected, setSelected] = useState(() => new Set(experience.selections.filter((item) => item.payment_status === "pending").map((item) => item.gift_id)));
   const [saving, setSaving] = useState(false);
+  const [paying, setPaying] = useState(false);
   const [error, setError] = useState("");
-  const [finished, setFinished] = useState(false);
+  const [finished, setFinished] = useState(() => experience.selections.length > 0);
   const [skipped, setSkipped] = useState(false);
   const [savedItems, setSavedItems] = useState(experience.selections);
   const paidIds = new Set(experience.selections.filter((item) => item.payment_status === "paid").map((item) => item.gift_id));
@@ -53,6 +58,8 @@ function GiftPicker({ experience, guestId }: { experience: Experience; guestId: 
   const getPrice = (id: string, price: number) => experience.selections.find((item) => item.gift_id === id && item.payment_status === "pending")?.price_cents_at_selection ?? price;
   const total = selectedGifts.reduce((sum, gift) => sum + getPrice(gift.id, gift.price_cents), 0);
   const attendees = [experience.guest, ...experience.companions].filter((person) => person.confirmed);
+  const pendingItems = savedItems.filter((item) => item.payment_status === "pending");
+  const canPay = pendingItems.length > 0;
 
   const submit = async (skip = false) => {
     setSaving(true);
@@ -71,6 +78,29 @@ function GiftPicker({ experience, guestId }: { experience: Experience; guestId: 
     finally { setSaving(false); }
   };
 
+  const pay = async () => {
+    setPaying(true);
+    setError("");
+    try {
+      const response = await checkout({ data: { guestId } });
+      if (!response.ok || !("checkoutUrl" in response)) {
+        if (response.reason === "rate_limited") {
+          setError("Aguarde alguns segundos e tente pagar novamente.");
+        } else if (response.reason === "empty") {
+          setError("Não há presentes pendentes para pagar.");
+        } else {
+          setError("Não foi possível iniciar o pagamento. Tente novamente em instantes.");
+        }
+        return;
+      }
+      window.location.assign(response.checkoutUrl);
+    } catch {
+      setError("Não foi possível iniciar o pagamento. Tente novamente em instantes.");
+    } finally {
+      setPaying(false);
+    }
+  };
+
   const toggle = (id: string, checked: boolean) => {
     setSelected((previous) => { const next = new Set(previous); if (checked) next.add(id); else next.delete(id); return next; });
     setError("");
@@ -84,14 +114,21 @@ function GiftPicker({ experience, guestId }: { experience: Experience; guestId: 
     {finished ? <section className="mx-auto max-w-xl px-6 py-16 text-center">
       <Heart className="mx-auto h-10 w-10 text-gold" />
       <h1 className="mt-6 font-script text-5xl text-primary">Obrigado pelo carinho!</h1>
-      <p className="mt-6 text-xl">{skipped ? "Sua resposta já está registrada. Ter você em nossa história é o maior presente." : "Seus momentos especiais foram escolhidos. Cada gesto de carinho faz parte da nossa história."}</p>
+      <p className="mt-6 text-xl">{skipped && savedItems.length === 0 ? "Sua resposta já está registrada. Ter você em nossa história é o maior presente." : "Seus momentos especiais foram escolhidos. Cada gesto de carinho faz parte da nossa história."}</p>
       {savedItems.length > 0 && <div className="mt-8 border-y border-primary/20 py-6 text-left">
-        <ul className="space-y-3">{savedItems.map((item) => <li key={item.gift_id} className="flex justify-between gap-4"><span>{item.gifts?.name ?? "Presente"}{item.payment_status === "paid" && " · Pago"}</span><span className="shrink-0">{formatMoney(item.price_cents_at_selection)}</span></li>)}</ul>
+        <ul className="space-y-3">{savedItems.map((item) => <li key={item.gift_id} className="flex items-start justify-between gap-4"><span className="flex flex-wrap items-center gap-2">{item.gifts?.name ?? "Presente"}<Badge variant="outline">{paymentStatusLabel(item.payment_status)}</Badge></span><span className="shrink-0">{formatMoney(item.price_cents_at_selection)}</span></li>)}</ul>
         <p className="mt-5 flex justify-between text-xl font-semibold"><span>Total escolhido</span><span>{formatMoney(selectionTotal(savedItems))}</span></p>
       </div>}
-      {savedItems.some((item) => item.payment_status === "pending") && <p className="mt-5 text-muted-foreground">A seleção foi salva, mas nenhum pagamento foi realizado. A etapa de pagamento estará disponível em breve.</p>}
+      {canPay && <>
+        <p className="mt-5 text-muted-foreground">Quando quiser, você pode pagar os presentes pendentes com Pix, cartão ou outros meios no Mercado Pago.</p>
+        <Button className="mt-6 h-11 w-full max-w-sm" disabled={paying} onClick={pay}>
+          {paying ? <Loader2 className="animate-spin" /> : <Heart />}
+          {paying ? "Abrindo checkout..." : "Pagar presentes"}
+        </Button>
+      </>}
+      {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
       <p className="mt-8 font-script text-3xl text-primary">Com amor, Aline e Alan</p>
-      <Button variant="outline" className="mt-8" onClick={() => setFinished(false)}><Gift /> {skipped ? "Escolher um presente" : "Rever presentes"}</Button>
+      <Button variant="outline" className="mt-8" onClick={() => setFinished(false)}><Gift /> {savedItems.length === 0 ? "Escolher um presente" : "Rever presentes"}</Button>
     </section> : <>
       <section className="mx-auto max-w-3xl px-6 pb-10 pt-10 text-center sm:pt-14">
         <CheckCircle2 className="mx-auto h-8 w-8 text-primary" />
@@ -125,7 +162,6 @@ function GiftPicker({ experience, guestId }: { experience: Experience; guestId: 
             <p className="mb-4 flex justify-between border-t border-primary/15 pt-3 text-xl font-semibold" aria-live="polite"><span>Total</span><span>{formatMoney(total)}</span></p>
             <Button className="h-11 w-full" disabled={saving || selected.size === 0} onClick={() => submit()}>{saving ? <Loader2 className="animate-spin" /> : <Heart />} {saving ? "Salvando..." : "Presentear os noivos"}</Button>
             <Button variant="link" className="mt-1 w-full text-muted-foreground" disabled={saving} onClick={() => submit(true)}>Agora não</Button>
-            <p className="text-center text-xs text-muted-foreground">Seleção sem cobrança. Pagamento em uma próxima etapa.</p>
             {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
           </aside>
         </div>

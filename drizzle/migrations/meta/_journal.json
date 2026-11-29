@@ -15,6 +15,13 @@
       "when": 1795571925933,
       "tag": "0001_wedding_gifts_and_private_access",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795620000000,
+      "tag": "0002_payments",
+      "breakpoints": true
     }
   ]
 }
