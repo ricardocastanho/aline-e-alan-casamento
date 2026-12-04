@@ -61,7 +61,13 @@ export async function createCheckoutPreference(input: {
     body,
     requestOptions: { idempotencyKey: input.paymentId },
   });
-  const checkoutUrl = created.sandbox_init_point ?? created.init_point;
+  // Production credentials expose init_point; test credentials expose sandbox_init_point.
+  // Prefer the live URL when present so prod never redirects into sandbox.
+  const accessToken = getMercadoPagoAccessToken();
+  const useSandbox = accessToken.startsWith("TEST-");
+  const checkoutUrl = useSandbox
+    ? (created.sandbox_init_point ?? created.init_point)
+    : (created.init_point ?? created.sandbox_init_point);
   if (!created.id || !checkoutUrl) {
     return { ok: false as const, reason: "preference" as const };
   }
