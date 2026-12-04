@@ -17,6 +17,7 @@ function createClient() {
 
 export async function createCheckoutPreference(input: {
   paymentId: string;
+  guestId: string;
   items: PreferenceItemInput[];
   guestName?: string;
 }) {
@@ -46,7 +47,7 @@ export async function createCheckoutPreference(input: {
     })),
     external_reference: input.paymentId,
     back_urls: {
-      success: `${appUrl}/payment/success?external_reference=${input.paymentId}`,
+      success: `${appUrl}/success?guestId=${encodeURIComponent(input.guestId)}`,
       failure: `${appUrl}/payment/failure?external_reference=${input.paymentId}`,
       pending: `${appUrl}/payment/pending?external_reference=${input.paymentId}`,
     },

@@ -45,6 +45,7 @@ export const createGiftCheckout = createServerFn({ method: "POST" })
       const { createCheckoutPreference } = await import("@/lib/mercadopago.server");
       const preference = await createCheckoutPreference({
         paymentId: result.payment_id,
+        guestId: data.guestId,
         items: result.items.map((item) => ({
           id: item.gift_id,
           title: item.name,
