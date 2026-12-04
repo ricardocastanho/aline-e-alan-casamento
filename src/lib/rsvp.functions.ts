@@ -56,15 +56,15 @@ export const getRsvp = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { getGiftTokenHash } = await import("@/lib/gifts.server");
     const tokenHash = await getGiftTokenHash();
-    if (!tokenHash) return { ok: false as const, rows: [] };
+    if (!tokenHash) return { ok: false as const, rows: [], guestId: null };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: normalizedName } = await supabaseAdmin.rpc("normalize_guest_name", { _name: data.guestName });
-    if (!normalizedName) return { ok: false as const, rows: [] };
+    if (!normalizedName) return { ok: false as const, rows: [], guestId: null };
     const { data: host } = await supabaseAdmin.from("guests").select("id").eq("normalized_name", normalizedName).eq("is_companion", false).maybeSingle();
-    if (!host) return { ok: false as const, rows: [] };
+    if (!host) return { ok: false as const, rows: [], guestId: null };
     const { data: access } = await supabaseAdmin.from("guest_gift_access").select("guest_id").eq("guest_id", host.id).eq("token_hash", tokenHash).maybeSingle();
-    if (!access) return { ok: false as const, rows: [] };
+    if (!access) return { ok: false as const, rows: [], guestId: null };
     const { data: rows, error } = await supabaseAdmin.rpc("get_rsvp", { _guest_name: data.guestName });
-    if (error) return { ok: false as const, rows: [] };
-    return { ok: true as const, rows: rows ?? [] };
+    if (error) return { ok: false as const, rows: [], guestId: null };
+    return { ok: true as const, rows: rows ?? [], guestId: host.id };
   });

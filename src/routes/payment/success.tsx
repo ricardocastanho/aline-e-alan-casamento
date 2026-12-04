@@ -47,7 +47,7 @@ function PaymentSuccessPage() {
       {result.selections.length > 0 && <PaymentGiftList view={result} />}
       <p className="mt-8 font-script text-3xl text-primary">Com amor, Aline e Alan</p>
       <Button asChild variant="outline" className="mt-8">
-        <Link to="/success" search={{ guestId: result.payment.guestId }}>
+        <Link to="/success" search={{ guestId: result.payment.guestId, edit: true }}>
           Voltar aos presentes
         </Link>
       </Button>

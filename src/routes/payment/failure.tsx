@@ -70,7 +70,7 @@ function PaymentFailurePage() {
       </Button>
       <PaymentErrorAlert message={error} />
       <Button asChild variant="outline" className="mt-4">
-        <Link to="/success" search={{ guestId: result.payment.guestId }}>
+        <Link to="/success" search={{ guestId: result.payment.guestId, edit: true }}>
           Voltar aos presentes
         </Link>
       </Button>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { useNavigate } from "@tanstack/react-router";
-import { CheckCircle2, Heart, Loader2 } from "lucide-react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { CheckCircle2, Gift, Heart, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
@@ -37,6 +37,7 @@ export function RsvpSection({ guestName, companions }: { guestName: string; comp
   const [guest, setGuest] = useState<Person>({ name: guestName, confirmed: true });
   const [people, setPeople] = useState<Person[]>(companions.map((name) => ({ name, confirmed: true })));
   const [registered, setRegistered] = useState(false);
+  const [guestId, setGuestId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState("");
@@ -76,6 +77,7 @@ export function RsvpSection({ guestName, companions }: { guestName: string; comp
         const host = result.rows.find((row) => !row.is_companion);
         if (!host) return;
         setRegistered(true);
+        setGuestId(result.guestId);
         setGuest({ name: guestName, confirmed: host.confirmed });
         const saved = new Map(
           result.rows.filter((row) => row.is_companion).map((row) => [row.name.toLowerCase(), row.confirmed]),
@@ -131,6 +133,7 @@ export function RsvpSection({ guestName, companions }: { guestName: string; comp
       }
       setGuest({ name: guestName, confirmed: guest.confirmed });
       setRegistered(true);
+      setGuestId(result.guestId);
       setOpen(false);
       await navigate({ to: "/success", search: { guestId: result.guestId } });
     } catch {
@@ -155,14 +158,31 @@ export function RsvpSection({ guestName, companions }: { guestName: string; comp
           <CheckCircle2 className="h-4 w-4" /> Resposta registrada
         </p>
       )}
-      <Button
-        onClick={openDialog}
-        size="lg"
-        variant={registered ? "outline" : "default"}
-        className="w-full max-w-xs rounded-full tracking-[0.2em] uppercase text-xs sm:text-sm h-12"
-      >
-        {registered ? "Editar resposta" : "Confirmar presença"}
-      </Button>
+      {registered && guestId ? (
+        <>
+          <Button asChild size="lg" className="w-full max-w-xs rounded-full tracking-[0.2em] uppercase text-xs sm:text-sm h-12">
+            <Link to="/success" search={{ guestId, edit: true }}>
+              <Gift className="h-4 w-4" /> Presentear os noivos
+            </Link>
+          </Button>
+          <Button
+            onClick={openDialog}
+            size="lg"
+            variant="outline"
+            className="w-full max-w-xs rounded-full tracking-[0.2em] uppercase text-xs sm:text-sm h-12"
+          >
+            Editar resposta
+          </Button>
+        </>
+      ) : (
+        <Button
+          onClick={openDialog}
+          size="lg"
+          className="w-full max-w-xs rounded-full tracking-[0.2em] uppercase text-xs sm:text-sm h-12"
+        >
+          Confirmar presença
+        </Button>
+      )}
 
       <Dialog open={open} onOpenChange={(value) => !saving && setOpen(value)}>
         <DialogContent className="max-w-[calc(100%-2rem)] sm:max-w-md max-h-[85vh] overflow-y-auto bg-paper rounded-md">

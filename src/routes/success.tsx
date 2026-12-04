@@ -14,7 +14,16 @@ import { serializeCompanions } from "@/lib/rsvp";
 
 export const Route = createFileRoute("/success")({
   validateSearch: (search) =>
-    z.object({ guestId: z.string().uuid().optional().catch(undefined) }).parse(search),
+    z
+      .object({
+        guestId: z.string().uuid().optional().catch(undefined),
+        edit: z
+          .union([z.boolean(), z.literal("1"), z.literal("true"), z.literal("0"), z.literal("false")])
+          .optional()
+          .catch(undefined)
+          .transform((value) => value === true || value === "1" || value === "true"),
+      })
+      .parse(search),
   loaderDeps: ({ search }) => ({ guestId: search.guestId }),
   loader: async ({ deps }) => {
     if (!deps.guestId) throw redirect({ to: "/" });
@@ -41,7 +50,7 @@ export const Route = createFileRoute("/success")({
 
 function GiftExperience() {
   const result = Route.useLoaderData();
-  const { guestId } = Route.useSearch();
+  const { guestId, edit } = Route.useSearch();
   const router = useRouter();
   if (!result.ok || !guestId)
     return (
@@ -56,12 +65,20 @@ function GiftExperience() {
         </div>
       </main>
     );
-  return <GiftPicker key={guestId} experience={result} guestId={guestId} />;
+  return <GiftPicker key={guestId} experience={result} guestId={guestId} startEditing={Boolean(edit)} />;
 }
 
 type Experience = Extract<Awaited<ReturnType<typeof getGiftExperience>>, { ok: true }>;
 
-function GiftPicker({ experience, guestId }: { experience: Experience; guestId: string }) {
+function GiftPicker({
+  experience,
+  guestId,
+  startEditing,
+}: {
+  experience: Experience;
+  guestId: string;
+  startEditing: boolean;
+}) {
   const save = useServerFn(saveGiftSelection);
   const load = useServerFn(getGiftExperience);
   const checkout = useServerFn(createGiftCheckout);
@@ -76,7 +93,9 @@ function GiftPicker({ experience, guestId }: { experience: Experience; guestId: 
   const [saving, setSaving] = useState(false);
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState("");
-  const [finished, setFinished] = useState(() => experience.selections.length > 0);
+  const [finished, setFinished] = useState(
+    () => !startEditing && experience.selections.length > 0,
+  );
   const [skipped, setSkipped] = useState(false);
   const [savedItems, setSavedItems] = useState(experience.selections);
   const paidIds = new Set(
@@ -84,6 +103,7 @@ function GiftPicker({ experience, guestId }: { experience: Experience; guestId: 
       .filter((item) => item.payment_status === "paid")
       .map((item) => item.gift_id),
   );
+  const hasPaidGifts = paidIds.size > 0;
   const selectedGifts = experience.gifts.filter((gift) => selected.has(gift.id));
   const getPrice = (id: string, price: number) =>
     experience.selections.find((item) => item.gift_id === id && item.payment_status === "pending")
@@ -219,7 +239,7 @@ function GiftPicker({ experience, guestId }: { experience: Experience; guestId: 
           )}
           <p className="mt-8 font-script text-3xl text-primary">Com amor, Aline e Alan</p>
           <Button variant="outline" className="mt-8" onClick={() => setFinished(false)}>
-            <Gift /> {savedItems.length === 0 ? "Escolher um presente" : "Rever presentes"}
+            <Gift /> {savedItems.length === 0 ? "Escolher um presente" : "Escolher mais presentes"}
           </Button>
         </section>
       ) : (
@@ -254,8 +274,9 @@ function GiftPicker({ experience, guestId }: { experience: Experience; guestId: 
               <p className="mb-2 text-sm uppercase text-muted-foreground">Um carinho a mais</p>
               <h2 className="text-3xl font-medium sm:text-4xl">Presenteie momentos a dois</h2>
               <p className="mt-3 text-lg text-muted-foreground">
-                Se quiser, transforme seu carinho em um café, um brinde ou uma lembrança da nossa
-                lua de mel. Presentear é totalmente opcional.
+                {hasPaidGifts
+                  ? "Os presentes já pagos ficam guardados. Você pode escolher outros momentos especiais quando quiser — presentear continua opcional."
+                  : "Se quiser, transforme seu carinho em um café, um brinde ou uma lembrança da nossa lua de mel. Presentear é totalmente opcional."}
               </p>
             </div>
             <div className="gift-layout">
