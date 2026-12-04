@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { rsvpSchema, sanitizeName, maxNameLength } from "@/lib/rsvp";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
 
 const invitationCheckSchema = z.object({
   guestName: z.string().transform(sanitizeName).pipe(z.string().min(1).max(maxNameLength)),
@@ -11,20 +13,70 @@ function isNotInvitedError(message: string | undefined) {
   return Boolean(message?.includes("not_invited"));
 }
 
+type AdminClient = SupabaseClient<Database>;
+
+async function matchesExactInvite(
+  supabase: AdminClient,
+  guestName: string,
+  companionNames: string[],
+): Promise<{ ok: true } | { ok: false; reason: "not_invited" | "unavailable" }> {
+  const { data: hostNormalized, error: hostNormError } = await supabase.rpc("normalize_guest_name", {
+    _name: guestName,
+  });
+  if (hostNormError) {
+    console.error("normalize_guest_name failed", hostNormError.message);
+    return { ok: false, reason: "unavailable" };
+  }
+  if (!hostNormalized) return { ok: false, reason: "not_invited" };
+
+  const { data: host, error: hostError } = await supabase
+    .from("guests")
+    .select("id")
+    .eq("normalized_name", hostNormalized)
+    .eq("is_companion", false)
+    .maybeSingle();
+  if (hostError) {
+    console.error("guest lookup failed", hostError.message);
+    return { ok: false, reason: "unavailable" };
+  }
+  if (!host) return { ok: false, reason: "not_invited" };
+
+  const { data: dbCompanions, error: companionsError } = await supabase
+    .from("guests")
+    .select("normalized_name")
+    .eq("host_guest_id", host.id);
+  if (companionsError) {
+    console.error("companion lookup failed", companionsError.message);
+    return { ok: false, reason: "unavailable" };
+  }
+
+  const dbNames = new Set((dbCompanions ?? []).map((row) => row.normalized_name));
+  const requestedNames = new Set<string>();
+
+  const normalizedCompanions = await Promise.all(
+    companionNames.map((name) => supabase.rpc("normalize_guest_name", { _name: name })),
+  );
+  for (const result of normalizedCompanions) {
+    if (result.error) {
+      console.error("normalize_guest_name failed", result.error.message);
+      return { ok: false, reason: "unavailable" };
+    }
+    if (result.data) requestedNames.add(result.data);
+  }
+
+  if (dbNames.size !== requestedNames.size) return { ok: false, reason: "not_invited" };
+  for (const name of requestedNames) {
+    if (!dbNames.has(name)) return { ok: false, reason: "not_invited" };
+  }
+
+  return { ok: true };
+}
+
 export const verifyInvitation = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => invitationCheckSchema.parse(input))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: invited, error } = await supabaseAdmin.rpc("is_invited", {
-      _guest_name: data.guestName,
-      _companion_names: data.companions,
-    });
-    if (error) {
-      console.error("is_invited failed", error.message);
-      return { ok: false as const, reason: "unavailable" as const };
-    }
-    if (!invited) return { ok: false as const, reason: "not_invited" as const };
-    return { ok: true as const };
+    return matchesExactInvite(supabaseAdmin, data.guestName, data.companions);
   });
 
 export const saveRsvp = createServerFn({ method: "POST" })
@@ -34,6 +86,14 @@ export const saveRsvp = createServerFn({ method: "POST" })
     const tokenHash = await getGiftTokenHash(true);
     if (!tokenHash) return { ok: false as const, reason: "unavailable" as const };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const invite = await matchesExactInvite(
+      supabaseAdmin,
+      data.guestName,
+      data.companions.map((companion) => companion.name),
+    );
+    if (!invite.ok) return { ok: false as const, reason: invite.reason };
+
     const { data: guestId, error } = await supabaseAdmin.rpc("save_rsvp_with_gift_access", {
       _guest_name: data.guestName,
       _guest_confirmed: data.guestConfirmed,
