@@ -232,6 +232,10 @@ export type Database = {
           name: string
         }[]
       }
+      is_invited: {
+        Args: { _companion_names: string[]; _guest_name: string }
+        Returns: boolean
+      }
       normalize_guest_name: { Args: { _name: string }; Returns: string }
       prepare_gift_payment: {
         Args: { _guest_id: string; _token_hash: string }

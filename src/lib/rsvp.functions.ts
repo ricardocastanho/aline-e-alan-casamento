@@ -2,6 +2,31 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { rsvpSchema, sanitizeName, maxNameLength } from "@/lib/rsvp";
 
+const invitationCheckSchema = z.object({
+  guestName: z.string().transform(sanitizeName).pipe(z.string().min(1).max(maxNameLength)),
+  companions: z.array(z.string().transform(sanitizeName).pipe(z.string().min(1).max(maxNameLength))).default([]),
+});
+
+function isNotInvitedError(message: string | undefined) {
+  return Boolean(message?.includes("not_invited"));
+}
+
+export const verifyInvitation = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) => invitationCheckSchema.parse(input))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: invited, error } = await supabaseAdmin.rpc("is_invited", {
+      _guest_name: data.guestName,
+      _companion_names: data.companions,
+    });
+    if (error) {
+      console.error("is_invited failed", error.message);
+      return { ok: false as const, reason: "unavailable" as const };
+    }
+    if (!invited) return { ok: false as const, reason: "not_invited" as const };
+    return { ok: true as const };
+  });
+
 export const saveRsvp = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => rsvpSchema.parse(input))
   .handler(async ({ data }) => {
@@ -16,6 +41,7 @@ export const saveRsvp = createServerFn({ method: "POST" })
       _token_hash: tokenHash,
     });
     if (error) {
+      if (isNotInvitedError(error.message)) return { ok: false as const, reason: "not_invited" as const };
       console.error("save_rsvp failed", error.message);
       return { ok: false as const, reason: "unavailable" as const };
     }

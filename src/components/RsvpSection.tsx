@@ -13,14 +13,26 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { getRsvp, saveRsvp } from "@/lib/rsvp.functions";
+import { getRsvp, saveRsvp, verifyInvitation } from "@/lib/rsvp.functions";
 
 type Person = { name: string; confirmed: boolean };
+
+const notInvitedMessage =
+  "Não encontramos este convite na lista de convidados. Confira o link pessoal que você recebeu.";
+
+function rsvpErrorMessage(reason: "access" | "not_invited" | "unavailable") {
+  if (reason === "access") {
+    return "Já existe uma resposta com este nome. Para editar com segurança, abra o convite no mesmo navegador em que você respondeu.";
+  }
+  if (reason === "not_invited") return notInvitedMessage;
+  return "Não foi possível salvar sua resposta. Tente novamente em instantes.";
+}
 
 export function RsvpSection({ guestName, companions }: { guestName: string; companions: string[] }) {
   const navigate = useNavigate();
   const save = useServerFn(saveRsvp);
   const load = useServerFn(getRsvp);
+  const verify = useServerFn(verifyInvitation);
   const [open, setOpen] = useState(false);
   const [guest, setGuest] = useState<Person>({ name: guestName, confirmed: true });
   const [people, setPeople] = useState<Person[]>(companions.map((name) => ({ name, confirmed: true })));
@@ -28,9 +40,35 @@ export function RsvpSection({ guestName, companions }: { guestName: string; comp
   const [saving, setSaving] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState("");
+  const [inviteError, setInviteError] = useState("");
+  const [checkingInvite, setCheckingInvite] = useState(Boolean(guestName));
 
   useEffect(() => {
     if (!guestName) return;
+    let active = true;
+    setCheckingInvite(true);
+    setInviteError("");
+    verify({ data: { guestName, companions } })
+      .then((result) => {
+        if (!active) return;
+        if (!result.ok) {
+          setInviteError(result.reason === "not_invited" ? notInvitedMessage : "Não foi possível validar seu convite agora. Tente novamente em instantes.");
+        }
+      })
+      .catch(() => {
+        if (!active) return;
+        setInviteError("Não foi possível validar seu convite agora. Tente novamente em instantes.");
+      })
+      .finally(() => {
+        if (active) setCheckingInvite(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [guestName, companions, verify]);
+
+  useEffect(() => {
+    if (!guestName || inviteError) return;
     let active = true;
     load({ data: { guestName } })
       .then((result) => {
@@ -50,13 +88,31 @@ export function RsvpSection({ guestName, companions }: { guestName: string; comp
     return () => {
       active = false;
     };
-  }, [guestName, companions, load]);
+  }, [guestName, companions, load, inviteError]);
 
   if (!guestName) {
     return (
       <div className="mt-12 flex flex-col items-center gap-3">
         <p className="max-w-sm text-sm leading-relaxed text-primary/85">
           Para confirmar presença, abra o link pessoal do seu convite.
+        </p>
+      </div>
+    );
+  }
+
+  if (checkingInvite) {
+    return (
+      <div className="mt-12 flex flex-col items-center gap-3">
+        <Loader2 className="h-5 w-5 animate-spin text-primary/70" />
+      </div>
+    );
+  }
+
+  if (inviteError) {
+    return (
+      <div className="mt-12 flex flex-col items-center gap-3">
+        <p role="alert" className="max-w-sm text-sm leading-relaxed text-destructive">
+          {inviteError}
         </p>
       </div>
     );
@@ -70,7 +126,7 @@ export function RsvpSection({ guestName, companions }: { guestName: string; comp
         data: { guestName, guestConfirmed: guest.confirmed, companions: people },
       });
       if (!result.ok) {
-        setError(result.reason === "access" ? "Já existe uma resposta com este nome. Para editar com segurança, abra o convite no mesmo navegador em que você respondeu." : "Não foi possível salvar sua resposta. Tente novamente em instantes.");
+        setError(rsvpErrorMessage(result.reason));
         return;
       }
       setGuest({ name: guestName, confirmed: guest.confirmed });
