@@ -4,7 +4,6 @@ import { useNavigate } from "@tanstack/react-router";
 import { CheckCircle2, Heart, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Dialog,
@@ -29,7 +28,6 @@ export function RsvpSection({ guestName, companions }: { guestName: string; comp
   const [saving, setSaving] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState("");
-  const [typedName, setTypedName] = useState("");
 
   useEffect(() => {
     if (!guestName) return;
@@ -54,24 +52,28 @@ export function RsvpSection({ guestName, companions }: { guestName: string; comp
     };
   }, [guestName, companions, load]);
 
-  const effectiveName = guestName || typedName.trim();
+  if (!guestName) {
+    return (
+      <div className="mt-12 flex flex-col items-center gap-3">
+        <p className="max-w-sm text-sm leading-relaxed text-primary/85">
+          Para confirmar presença, abra o link pessoal do seu convite.
+        </p>
+      </div>
+    );
+  }
 
   const submit = async () => {
-    if (!effectiveName) {
-      setError("Por favor, informe seu nome para confirmar.");
-      return;
-    }
     setSaving(true);
     setError("");
     try {
       const result = await save({
-        data: { guestName: effectiveName, guestConfirmed: guest.confirmed, companions: people },
+        data: { guestName, guestConfirmed: guest.confirmed, companions: people },
       });
       if (!result.ok) {
         setError(result.reason === "access" ? "Já existe uma resposta com este nome. Para editar com segurança, abra o convite no mesmo navegador em que você respondeu." : "Não foi possível salvar sua resposta. Tente novamente em instantes.");
         return;
       }
-      setGuest({ name: effectiveName, confirmed: guest.confirmed });
+      setGuest({ name: guestName, confirmed: guest.confirmed });
       setRegistered(true);
       setOpen(false);
       await navigate({ to: "/success", search: { guestId: result.guestId } });
@@ -141,25 +143,10 @@ export function RsvpSection({ guestName, companions }: { guestName: string; comp
               </DialogHeader>
 
               <div className="mt-2 space-y-3">
-                {!guestName && (
-                  <div className="space-y-2 text-left">
-                    <Label htmlFor="rsvp-name" className="text-xs uppercase tracking-[0.25em] text-primary/70">
-                      Seu nome
-                    </Label>
-                    <Input
-                      id="rsvp-name"
-                      value={typedName}
-                      onChange={(event) => setTypedName(event.target.value)}
-                      placeholder="Digite seu nome completo"
-                      maxLength={100}
-                      className="bg-background"
-                    />
-                  </div>
-                )}
                 <PersonRow
                   id="rsvp-guest"
                   person={{ name: "Você", confirmed: guest.confirmed }}
-                  note={guestName || typedName.trim() || undefined}
+                  note={guestName}
                   label="Eu vou comparecer"
                   onChange={(confirmed) => setGuest({ ...guest, confirmed })}
                 />

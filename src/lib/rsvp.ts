@@ -25,6 +25,11 @@ export function parseCompanions(value: string | undefined) {
     });
 }
 
+export function serializeCompanions(names: string[]) {
+  const companions = parseCompanions(names.join(","));
+  return companions.length > 0 ? companions.join(",") : undefined;
+}
+
 const nameSchema = z.string().transform(sanitizeName).pipe(z.string().min(1).max(maxNameLength));
 
 export const rsvpSchema = z.object({

@@ -10,6 +10,7 @@ import { formatMoney, selectionTotal } from "@/lib/gifts";
 import { getGiftExperience, saveGiftSelection } from "@/lib/gifts.functions";
 import { createGiftCheckout } from "@/lib/payments.functions";
 import { paymentStatusLabel } from "@/lib/payments";
+import { serializeCompanions } from "@/lib/rsvp";
 
 export const Route = createFileRoute("/success")({
   validateSearch: (search) =>
@@ -160,7 +161,13 @@ function GiftPicker({ experience, guestId }: { experience: Experience; guestId: 
       <header className="mx-auto flex max-w-6xl items-center justify-between border-b border-primary/15 px-6 py-5">
         <p className="font-script text-3xl text-primary">Aline e Alan</p>
         <Button asChild variant="ghost" size="sm">
-          <Link to="/convite" search={{ guest: experience.guest.name }}>
+          <Link
+            to="/convite"
+            search={{
+              guest: experience.guest.name,
+              companions: serializeCompanions(experience.companions.map((person) => person.name)),
+            }}
+          >
             <ArrowLeft className="h-4 w-4" /> Convite
           </Link>
         </Button>
