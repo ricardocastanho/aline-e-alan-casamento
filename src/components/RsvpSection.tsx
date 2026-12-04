@@ -22,7 +22,7 @@ const notInvitedMessage =
 
 function rsvpErrorMessage(reason: "access" | "not_invited" | "unavailable") {
   if (reason === "access") {
-    return "Já existe uma resposta com este nome. Para editar com segurança, abra o convite no mesmo navegador em que você respondeu.";
+    return "Não foi possível recuperar sua resposta neste navegador. Recarregue o link pessoal do convite e tente novamente.";
   }
   if (reason === "not_invited") return notInvitedMessage;
   return "Não foi possível salvar sua resposta. Tente novamente em instantes.";
@@ -49,30 +49,23 @@ export function RsvpSection({ guestName, companions }: { guestName: string; comp
     let active = true;
     setCheckingInvite(true);
     setInviteError("");
-    verify({ data: { guestName, companions } })
-      .then((result) => {
-        if (!active) return;
-        if (!result.ok) {
-          setInviteError(result.reason === "not_invited" ? notInvitedMessage : "Não foi possível validar seu convite agora. Tente novamente em instantes.");
-        }
-      })
-      .catch(() => {
-        if (!active) return;
-        setInviteError("Não foi possível validar seu convite agora. Tente novamente em instantes.");
-      })
-      .finally(() => {
-        if (active) setCheckingInvite(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [guestName, companions, verify]);
+    setRegistered(false);
+    setGuestId(null);
 
-  useEffect(() => {
-    if (!guestName || inviteError) return;
-    let active = true;
-    load({ data: { guestName } })
-      .then((result) => {
+    (async () => {
+      try {
+        const invite = await verify({ data: { guestName, companions } });
+        if (!active) return;
+        if (!invite.ok) {
+          setInviteError(
+            invite.reason === "not_invited"
+              ? notInvitedMessage
+              : "Não foi possível validar seu convite agora. Tente novamente em instantes.",
+          );
+          return;
+        }
+
+        const result = await load({ data: { guestName, companions } });
         if (!active || !result.ok || result.rows.length === 0) return;
         const host = result.rows.find((row) => !row.is_companion);
         if (!host) return;
@@ -82,16 +75,19 @@ export function RsvpSection({ guestName, companions }: { guestName: string; comp
         const saved = new Map(
           result.rows.filter((row) => row.is_companion).map((row) => [row.name.toLowerCase(), row.confirmed]),
         );
-        setPeople(
-          companions.map((name) => ({ name, confirmed: saved.get(name.toLowerCase()) ?? true })),
-        );
-      })
-      .catch(() => {});
+        setPeople(companions.map((name) => ({ name, confirmed: saved.get(name.toLowerCase()) ?? true })));
+      } catch {
+        if (!active) return;
+        setInviteError("Não foi possível validar seu convite agora. Tente novamente em instantes.");
+      } finally {
+        if (active) setCheckingInvite(false);
+      }
+    })();
+
     return () => {
       active = false;
     };
-  }, [guestName, companions, load, inviteError]);
-
+  }, [guestName, companions, verify, load]);
   if (!guestName) {
     return (
       <div className="mt-12 flex flex-col items-center gap-3">

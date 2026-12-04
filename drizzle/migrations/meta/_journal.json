@@ -29,6 +29,13 @@
       "when": 1796152800000,
       "tag": "0003_guests_rsvp_completed",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796160000000,
+      "tag": "0004_reclaim_gift_access",
+      "breakpoints": true
     }
   ]
 }

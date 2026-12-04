@@ -40,7 +40,7 @@ For photo replacements, add the photo under `public/gifts` and update the corres
 8. Click **Agora não**. Pending choices are cleared, without changing any paid gifts.
 9. Open the success address in a separate private browser session. It should return to the home page without exposing the guest summary. Missing or invalid guest identifiers also return home.
 
-The private browser cookie is required to revisit or edit an existing response. Copying a guest identifier to another browser does not grant access. Browser clearing or switching devices requires a future recovery flow; none is implemented in this release.
+The private browser cookie authorizes gift edits after RSVP. Copying a guest identifier alone does not grant access. Opening the personal invite link (exact guest + companions) reclaims access on a new browser or after cookies were cleared.
 
 ## Payment
 

@@ -110,20 +110,46 @@ export const saveRsvp = createServerFn({ method: "POST" })
   });
 
 export const getRsvp = createServerFn({ method: "POST" })
-  .inputValidator((input: unknown) =>
-    z.object({ guestName: z.string().transform(sanitizeName).pipe(z.string().min(1).max(maxNameLength)) }).parse(input),
-  )
+  .inputValidator((input: unknown) => invitationCheckSchema.parse(input))
   .handler(async ({ data }) => {
     const { getGiftTokenHash } = await import("@/lib/gifts.server");
-    const tokenHash = await getGiftTokenHash();
-    if (!tokenHash) return { ok: false as const, rows: [], guestId: null };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    // Exact personal invite is the reclaim capability (name alone is never enough).
+    const invite = await matchesExactInvite(supabaseAdmin, data.guestName, data.companions);
+    if (!invite.ok) return { ok: false as const, rows: [], guestId: null };
+
     const { data: normalizedName } = await supabaseAdmin.rpc("normalize_guest_name", { _name: data.guestName });
     if (!normalizedName) return { ok: false as const, rows: [], guestId: null };
-    const { data: host } = await supabaseAdmin.from("guests").select("id").eq("normalized_name", normalizedName).eq("is_companion", false).maybeSingle();
+    const { data: host } = await supabaseAdmin
+      .from("guests")
+      .select("id")
+      .eq("normalized_name", normalizedName)
+      .eq("is_companion", false)
+      .maybeSingle();
     if (!host) return { ok: false as const, rows: [], guestId: null };
-    const { data: access } = await supabaseAdmin.from("guest_gift_access").select("guest_id").eq("guest_id", host.id).eq("token_hash", tokenHash).maybeSingle();
+
+    const { data: access } = await supabaseAdmin
+      .from("guest_gift_access")
+      .select("token_hash")
+      .eq("guest_id", host.id)
+      .maybeSingle();
     if (!access) return { ok: false as const, rows: [], guestId: null };
+
+    let tokenHash = await getGiftTokenHash();
+    if (!tokenHash || tokenHash !== access.token_hash) {
+      tokenHash = await getGiftTokenHash(true);
+      if (!tokenHash) return { ok: false as const, rows: [], guestId: null };
+      const { error: reclaimError } = await supabaseAdmin
+        .from("guest_gift_access")
+        .update({ token_hash: tokenHash })
+        .eq("guest_id", host.id);
+      if (reclaimError) {
+        console.error("gift access reclaim failed", reclaimError.message);
+        return { ok: false as const, rows: [], guestId: null };
+      }
+    }
+
     const { data: rows, error } = await supabaseAdmin.rpc("get_rsvp", { _guest_name: data.guestName });
     if (error) return { ok: false as const, rows: [], guestId: null };
     return { ok: true as const, rows: rows ?? [], guestId: host.id };

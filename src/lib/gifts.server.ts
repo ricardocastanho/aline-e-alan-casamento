@@ -7,7 +7,8 @@ export async function getGiftTokenHash(create = false) {
   let token = getCookie(cookieName);
   if (!token && create) {
     token = crypto.randomUUID() + crypto.randomUUID();
-    setCookie(cookieName, token, { httpOnly: true, secure: true, sameSite: "none", partitioned: true, path: "/", maxAge: 60 * 60 * 24 * 365 });
+    // First-party site: Lax persists reliably. SameSite=None+Partitioned was dropping cookies on revisit.
+    setCookie(cookieName, token, { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 365 });
   }
   if (!token) return null;
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
