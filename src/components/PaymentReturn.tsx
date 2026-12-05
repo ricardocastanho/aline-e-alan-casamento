@@ -16,9 +16,11 @@ export type PaymentView = {
     updatedAt: string;
   };
   selections: Array<{
+    selectionId: string;
     giftId: string;
     name: string;
     priceCents: number;
+    quantity: number;
     paymentStatus: string;
   }>;
 };
@@ -64,12 +66,15 @@ export function PaymentGiftList({ view }: { view: PaymentView }) {
     <div className="mt-8 border-y border-primary/20 py-6 text-left">
       <ul className="space-y-3">
         {view.selections.map((item) => (
-          <li key={item.giftId} className="flex items-start justify-between gap-4">
+          <li key={item.selectionId} className="flex items-start justify-between gap-4">
             <span className="flex flex-wrap items-center gap-2">
               {item.name}
+              {item.quantity > 1 && (
+                <span className="text-sm text-muted-foreground">× {item.quantity}</span>
+              )}
               <Badge variant="outline">{paymentStatusLabel(item.paymentStatus)}</Badge>
             </span>
-            <span className="shrink-0">{formatMoney(item.priceCents)}</span>
+            <span className="shrink-0">{formatMoney(item.priceCents * item.quantity)}</span>
           </li>
         ))}
       </ul>

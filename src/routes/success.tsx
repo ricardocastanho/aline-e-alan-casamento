@@ -2,7 +2,7 @@ import { createFileRoute, Link, redirect, useRouter } from "@tanstack/react-rout
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { z } from "zod";
-import { Check, CheckCircle2, Gift, Heart, Loader2, ArrowLeft } from "lucide-react";
+import { Check, CheckCircle2, Gift, Heart, Loader2, ArrowLeft, Minus, Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -82,14 +82,13 @@ function GiftPicker({
   const save = useServerFn(saveGiftSelection);
   const load = useServerFn(getGiftExperience);
   const checkout = useServerFn(createGiftCheckout);
-  const [selected, setSelected] = useState(
-    () =>
-      new Set(
-        experience.selections
-          .filter((item) => item.payment_status === "pending")
-          .map((item) => item.gift_id),
-      ),
-  );
+  const [selected, setSelected] = useState(() => {
+    const initial = new Map<string, number>();
+    for (const item of experience.selections) {
+      if (item.payment_status === "pending") initial.set(item.gift_id, item.quantity);
+    }
+    return initial;
+  });
   const [saving, setSaving] = useState(false);
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState("");
@@ -98,17 +97,20 @@ function GiftPicker({
   );
   const [skipped, setSkipped] = useState(false);
   const [savedItems, setSavedItems] = useState(experience.selections);
-  const paidIds = new Set(
-    experience.selections
-      .filter((item) => item.payment_status === "paid")
-      .map((item) => item.gift_id),
-  );
-  const hasPaidGifts = paidIds.size > 0;
+  const paidQuantityByGift = new Map<string, number>();
+  for (const item of experience.selections) {
+    if (item.payment_status !== "paid") continue;
+    paidQuantityByGift.set(item.gift_id, (paidQuantityByGift.get(item.gift_id) ?? 0) + item.quantity);
+  }
+  const hasPaidGifts = paidQuantityByGift.size > 0;
   const selectedGifts = experience.gifts.filter((gift) => selected.has(gift.id));
   const getPrice = (id: string, price: number) =>
     experience.selections.find((item) => item.gift_id === id && item.payment_status === "pending")
       ?.price_cents_at_selection ?? price;
-  const total = selectedGifts.reduce((sum, gift) => sum + getPrice(gift.id, gift.price_cents), 0);
+  const total = selectedGifts.reduce((sum, gift) => {
+    const quantity = selected.get(gift.id) ?? 1;
+    return sum + getPrice(gift.id, gift.price_cents) * quantity;
+  }, 0);
   const attendees = [experience.guest, ...experience.companions].filter(
     (person) => person.confirmed,
   );
@@ -119,7 +121,10 @@ function GiftPicker({
     setSaving(true);
     setError("");
     try {
-      const response = await save({ data: { guestId, giftIds: skip ? [] : [...selected] } });
+      const items = skip
+        ? []
+        : [...selected.entries()].map(([giftId, quantity]) => ({ giftId, quantity }));
+      const response = await save({ data: { guestId, items } });
       if (!response.ok) {
         setError("Não foi possível salvar os presentes. Tente novamente em instantes.");
         return;
@@ -130,7 +135,7 @@ function GiftPicker({
         return;
       }
       setSavedItems(updated.selections);
-      if (skip) setSelected(new Set());
+      if (skip) setSelected(new Map());
       setSkipped(skip);
       setFinished(true);
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -146,7 +151,6 @@ function GiftPicker({
     setError("");
     try {
       const response = await checkout({ data: { guestId } });
-      console.log({ response });
       if (!response.ok || !("checkoutUrl" in response)) {
         if (response.reason === "rate_limited") {
           setError("Aguarde alguns segundos e tente pagar novamente.");
@@ -168,9 +172,20 @@ function GiftPicker({
 
   const toggle = (id: string, checked: boolean) => {
     setSelected((previous) => {
-      const next = new Set(previous);
-      if (checked) next.add(id);
+      const next = new Map(previous);
+      if (checked) next.set(id, previous.get(id) ?? 1);
       else next.delete(id);
+      return next;
+    });
+    setError("");
+  };
+
+  const setQuantity = (id: string, quantity: number) => {
+    const nextQuantity = Math.min(20, Math.max(1, quantity));
+    setSelected((previous) => {
+      if (!previous.has(id)) return previous;
+      const next = new Map(previous);
+      next.set(id, nextQuantity);
       return next;
     });
     setError("");
@@ -205,12 +220,17 @@ function GiftPicker({
             <div className="mt-8 border-y border-primary/20 py-6 text-left">
               <ul className="space-y-3">
                 {savedItems.map((item) => (
-                  <li key={item.gift_id} className="flex items-start justify-between gap-4">
+                  <li key={item.id} className="flex items-start justify-between gap-4">
                     <span className="flex flex-wrap items-center gap-2">
                       {item.gifts?.name ?? "Presente"}
+                      {item.quantity > 1 && (
+                        <span className="text-sm text-muted-foreground">× {item.quantity}</span>
+                      )}
                       <Badge variant="outline">{paymentStatusLabel(item.payment_status)}</Badge>
                     </span>
-                    <span className="shrink-0">{formatMoney(item.price_cents_at_selection)}</span>
+                    <span className="shrink-0">
+                      {formatMoney(item.price_cents_at_selection * item.quantity)}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -275,7 +295,7 @@ function GiftPicker({
               <h2 className="text-3xl font-medium sm:text-4xl">Presenteie momentos a dois</h2>
               <p className="mt-3 text-lg text-muted-foreground">
                 {hasPaidGifts
-                  ? "Os presentes já pagos ficam guardados. Você pode escolher outros momentos especiais quando quiser — presentear continua opcional."
+                  ? "Os presentes já pagos ficam guardados. Você pode presentear o mesmo momento de novo ou escolher outros — presentear continua opcional."
                   : "Se quiser, transforme seu carinho em um café, um brinde ou uma lembrança da nossa lua de mel. Presentear é totalmente opcional."}
               </p>
             </div>
@@ -283,11 +303,13 @@ function GiftPicker({
               <div className="grid grid-cols-1 gap-5 min-[380px]:grid-cols-2">
                 {experience.gifts.map((gift) => {
                   const chosen = selected.has(gift.id);
-                  const paid = paidIds.has(gift.id);
+                  const quantity = selected.get(gift.id) ?? 1;
+                  const paidQuantity = paidQuantityByGift.get(gift.id) ?? 0;
+                  const unitPrice = getPrice(gift.id, gift.price_cents);
                   return (
                     <article
                       key={gift.id}
-                      className={`overflow-hidden rounded-md border bg-card transition-colors ${chosen || paid ? "border-primary ring-1 ring-primary" : "border-primary/20"}`}
+                      className={`overflow-hidden rounded-md border bg-card transition-colors ${chosen || paidQuantity > 0 ? "border-primary ring-1 ring-primary" : "border-primary/20"}`}
                     >
                       <label htmlFor={`gift-${gift.id}`} className="relative block cursor-pointer">
                         <GiftImage url={gift.image_url} name={gift.name} />
@@ -295,8 +317,8 @@ function GiftPicker({
                           <Checkbox
                             id={`gift-${gift.id}`}
                             aria-label={gift.name}
-                            checked={chosen || paid}
-                            disabled={saving || paid}
+                            checked={chosen}
+                            disabled={saving}
                             onCheckedChange={(checked) => toggle(gift.id, checked === true)}
                           />
                         </span>
@@ -317,9 +339,45 @@ function GiftPicker({
                           {gift.description}
                         </p>
                         <p className="mt-4 text-xl font-semibold text-primary">
-                          {formatMoney(getPrice(gift.id, gift.price_cents))}
-                          {paid && <span className="ml-2 text-sm font-normal">Pago</span>}
+                          {formatMoney(unitPrice)}
+                          {paidQuantity > 0 && (
+                            <span className="ml-2 text-sm font-normal text-muted-foreground">
+                              Já presenteado ×{paidQuantity}
+                            </span>
+                          )}
                         </p>
+                        {chosen && (
+                          <div className="mt-4 flex items-center gap-3">
+                            <span className="text-sm text-muted-foreground">Quantidade</span>
+                            <div className="flex items-center gap-1 rounded-md border border-primary/20">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8"
+                                disabled={saving || quantity <= 1}
+                                aria-label={`Diminuir quantidade de ${gift.name}`}
+                                onClick={() => setQuantity(gift.id, quantity - 1)}
+                              >
+                                <Minus className="h-4 w-4" />
+                              </Button>
+                              <span className="min-w-6 text-center text-sm font-semibold" aria-live="polite">
+                                {quantity}
+                              </span>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8"
+                                disabled={saving || quantity >= 20}
+                                aria-label={`Aumentar quantidade de ${gift.name}`}
+                                onClick={() => setQuantity(gift.id, quantity + 1)}
+                              >
+                                <Plus className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     </article>
                   );
@@ -334,14 +392,19 @@ function GiftPicker({
                 </h3>
                 {selectedGifts.length > 0 ? (
                   <ul className="gift-summary-items my-4 space-y-2 text-sm">
-                    {selectedGifts.map((gift) => (
-                      <li key={gift.id} className="flex justify-between gap-3">
-                        <span>{gift.name}</span>
-                        <span className="shrink-0">
-                          {formatMoney(getPrice(gift.id, gift.price_cents))}
-                        </span>
-                      </li>
-                    ))}
+                    {selectedGifts.map((gift) => {
+                      const quantity = selected.get(gift.id) ?? 1;
+                      const unitPrice = getPrice(gift.id, gift.price_cents);
+                      return (
+                        <li key={gift.id} className="flex justify-between gap-3">
+                          <span>
+                            {gift.name}
+                            {quantity > 1 ? ` × ${quantity}` : ""}
+                          </span>
+                          <span className="shrink-0">{formatMoney(unitPrice * quantity)}</span>
+                        </li>
+                      );
+                    })}
                   </ul>
                 ) : (
                   <p className="my-3 text-sm text-muted-foreground">Nenhum presente selecionado</p>

@@ -11,7 +11,7 @@ type PrepareResult =
       payment_id: string;
       checkout_url?: string;
       amount_cents: number;
-      items: Array<{ gift_id: string; name: string; price_cents: number }>;
+      items: Array<{ gift_id: string; name: string; price_cents: number; quantity: number }>;
     }
   | { ok: false; reason: string };
 
@@ -50,6 +50,7 @@ export const createGiftCheckout = createServerFn({ method: "POST" })
           id: item.gift_id,
           title: item.name,
           priceCents: item.price_cents,
+          quantity: item.quantity,
         })),
         guestName: guest.data?.name,
       });
@@ -96,7 +97,7 @@ export const getPaymentStatus = createServerFn({ method: "POST" })
 
       const selections = await access.supabaseAdmin
         .from("gift_selections")
-        .select("gift_id, price_cents_at_selection, payment_status, gifts(name)")
+        .select("id, gift_id, quantity, price_cents_at_selection, payment_status, gifts(name)")
         .eq("payment_id", data.paymentId);
 
       if (selections.error) return { ok: false as const, reason: "unavailable" as const };
@@ -113,9 +114,11 @@ export const getPaymentStatus = createServerFn({ method: "POST" })
         selections: (selections.data ?? []).map((item) => {
           const gift = item.gifts as { name?: string } | null;
           return {
+            selectionId: item.id,
             giftId: item.gift_id,
             name: gift?.name ?? "Presente",
             priceCents: item.price_cents_at_selection,
+            quantity: item.quantity,
             paymentStatus: item.payment_status,
           };
         }),

@@ -26,8 +26,45 @@ test("catalog has ten gifts in ascending price order", () => {
 
 const guestId = "11111111-1111-4111-8111-111111111111";
 const giftId = "22222222-2222-4222-8222-222222222222";
+const otherGiftId = "33333333-3333-4333-8333-333333333333";
 
-test("duplicate gift identifiers are rejected", () => assert.equal(giftSelectionSchema.safeParse({ guestId, giftIds: [giftId, giftId] }).success, false));
-test("invalid guest identifiers are rejected", () => assert.equal(giftSelectionSchema.safeParse({ guestId: "unknown", giftIds: [giftId] }).success, false));
-test("skipping gifts accepts an empty selection", () => assert.equal(giftSelectionSchema.safeParse({ guestId, giftIds: [] }).success, true));
-test("selection total uses stored price snapshots", () => assert.equal(selectionTotal([{ price_cents_at_selection: 3000 }, { price_cents_at_selection: 15000 }]), 18000));
+test("duplicate gift identifiers are rejected", () =>
+  assert.equal(
+    giftSelectionSchema.safeParse({
+      guestId,
+      items: [
+        { giftId, quantity: 1 },
+        { giftId, quantity: 2 },
+      ],
+    }).success,
+    false,
+  ));
+test("invalid guest identifiers are rejected", () =>
+  assert.equal(giftSelectionSchema.safeParse({ guestId: "unknown", items: [{ giftId, quantity: 1 }] }).success, false));
+test("skipping gifts accepts an empty selection", () =>
+  assert.equal(giftSelectionSchema.safeParse({ guestId, giftIds: undefined, items: [] }).success, true));
+test("quantity below one is rejected", () =>
+  assert.equal(giftSelectionSchema.safeParse({ guestId, items: [{ giftId, quantity: 0 }] }).success, false));
+test("quantity above twenty is rejected", () =>
+  assert.equal(giftSelectionSchema.safeParse({ guestId, items: [{ giftId, quantity: 21 }] }).success, false));
+test("valid quantities are accepted", () =>
+  assert.equal(
+    giftSelectionSchema.safeParse({
+      guestId,
+      items: [
+        { giftId, quantity: 2 },
+        { giftId: otherGiftId, quantity: 20 },
+      ],
+    }).success,
+    true,
+  ));
+test("selection total uses stored price snapshots", () =>
+  assert.equal(selectionTotal([{ price_cents_at_selection: 3000 }, { price_cents_at_selection: 15000 }]), 18000));
+test("selection total multiplies by quantity", () =>
+  assert.equal(
+    selectionTotal([
+      { price_cents_at_selection: 3000, quantity: 2 },
+      { price_cents_at_selection: 15000, quantity: 1 },
+    ]),
+    21000,
+  ));

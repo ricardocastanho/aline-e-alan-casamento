@@ -23,6 +23,7 @@ export type Database = {
           payment_id: string | null
           payment_status: string
           price_cents_at_selection: number
+          quantity: number
           updated_at: string
         }
         Insert: {
@@ -33,6 +34,7 @@ export type Database = {
           payment_id?: string | null
           payment_status?: string
           price_cents_at_selection: number
+          quantity?: number
           updated_at?: string
         }
         Update: {
@@ -43,6 +45,7 @@ export type Database = {
           payment_id?: string | null
           payment_status?: string
           price_cents_at_selection?: number
+          quantity?: number
           updated_at?: string
         }
         Relationships: [
@@ -245,7 +248,7 @@ export type Database = {
         Returns: Json
       }
       replace_gift_selections: {
-        Args: { _gift_ids: string[]; _guest_id: string; _token_hash: string }
+        Args: { _guest_id: string; _items: Json; _token_hash: string }
         Returns: boolean
       }
       save_rsvp: {

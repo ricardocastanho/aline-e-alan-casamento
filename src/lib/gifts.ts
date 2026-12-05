@@ -15,13 +15,20 @@ export const giftSeeds = [
 
 export const giftSelectionSchema = z.object({
   guestId: z.string().uuid(),
-  giftIds: z.array(z.string().uuid()).refine((ids) => new Set(ids).size === ids.length),
+  items: z
+    .array(
+      z.object({
+        giftId: z.string().uuid(),
+        quantity: z.number().int().min(1).max(20),
+      }),
+    )
+    .refine((items) => new Set(items.map((item) => item.giftId)).size === items.length),
 });
 
 export function formatMoney(cents: number) {
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
 }
 
-export function selectionTotal(items: { price_cents_at_selection: number }[]) {
-  return items.reduce((total, item) => total + item.price_cents_at_selection, 0);
+export function selectionTotal(items: { price_cents_at_selection: number; quantity?: number }[]) {
+  return items.reduce((total, item) => total + item.price_cents_at_selection * (item.quantity ?? 1), 0);
 }

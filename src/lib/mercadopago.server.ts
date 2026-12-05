@@ -6,6 +6,7 @@ export type PreferenceItemInput = {
   id: string;
   title: string;
   priceCents: number;
+  quantity: number;
 };
 
 function createClient() {
@@ -41,7 +42,7 @@ export async function createCheckoutPreference(input: {
     items: input.items.map((item) => ({
       id: item.id,
       title: item.title,
-      quantity: 1,
+      quantity: item.quantity,
       unit_price: Number((item.priceCents / 100).toFixed(2)),
       currency_id: "BRL",
     })),
