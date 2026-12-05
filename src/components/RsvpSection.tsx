@@ -174,7 +174,7 @@ export function RsvpSection({ guestName, companions }: { guestName: string; comp
         <Button
           onClick={openDialog}
           size="lg"
-          className="w-full max-w-xs rounded-full tracking-[0.2em] uppercase text-xs sm:text-sm h-12"
+          className="w-full max-w-xs rounded-full tracking-[0.2em] uppercase text-xs sm:text-sm h-12 cursor-pointer"
         >
           Confirmar presença
         </Button>
