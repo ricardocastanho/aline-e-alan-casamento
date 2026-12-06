@@ -98,7 +98,7 @@ function GiftPicker({
   const [skipped, setSkipped] = useState(false);
   const [savedItems, setSavedItems] = useState(experience.selections);
   const paidQuantityByGift = new Map<string, number>();
-  for (const item of savedItems) {
+  for (const item of experience.selections) {
     if (item.payment_status !== "paid") continue;
     paidQuantityByGift.set(item.gift_id, (paidQuantityByGift.get(item.gift_id) ?? 0) + item.quantity);
   }
@@ -258,18 +258,7 @@ function GiftPicker({
             </p>
           )}
           <p className="mt-8 font-script text-3xl text-primary">Com amor, Aline e Alan</p>
-          <Button
-            variant="outline"
-            className="mt-8"
-            onClick={() => {
-              const next = new Map<string, number>();
-              for (const item of savedItems) {
-                if (item.payment_status === "pending") next.set(item.gift_id, item.quantity);
-              }
-              setSelected(next);
-              setFinished(false);
-            }}
-          >
+          <Button variant="outline" className="mt-8" onClick={() => setFinished(false)}>
             <Gift /> {savedItems.length === 0 ? "Escolher um presente" : "Escolher mais presentes"}
           </Button>
         </section>
@@ -320,19 +309,10 @@ function GiftPicker({
                   return (
                     <article
                       key={gift.id}
-                      className={`overflow-hidden rounded-md border bg-card transition-colors ${chosen ? "border-primary ring-1 ring-primary" : "border-primary/20"}`}
+                      className={`overflow-hidden rounded-md border bg-card transition-colors ${chosen || paidQuantity > 0 ? "border-primary ring-1 ring-primary" : "border-primary/20"}`}
                     >
-                      <div className="relative">
-                        <button
-                          type="button"
-                          className="block w-full cursor-pointer text-left disabled:cursor-not-allowed"
-                          disabled={saving}
-                          aria-pressed={chosen}
-                          aria-label={chosen ? `Remover ${gift.name}` : `Selecionar ${gift.name}`}
-                          onClick={() => toggle(gift.id, !chosen)}
-                        >
-                          <GiftImage url={gift.image_url} name={gift.name} />
-                        </button>
+                      <label htmlFor={`gift-${gift.id}`} className="relative block cursor-pointer">
+                        <GiftImage url={gift.image_url} name={gift.name} />
                         <span className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-paper">
                           <Checkbox
                             id={`gift-${gift.id}`}
@@ -340,7 +320,6 @@ function GiftPicker({
                             checked={chosen}
                             disabled={saving}
                             onCheckedChange={(checked) => toggle(gift.id, checked === true)}
-                            onClick={(event) => event.stopPropagation()}
                           />
                         </span>
                         {[5, 6].includes(gift.sort_order) && (
@@ -348,16 +327,14 @@ function GiftPicker({
                             Mais escolhido
                           </span>
                         )}
-                      </div>
+                      </label>
                       <div className="px-4 pb-5 pt-4">
-                        <button
-                          type="button"
-                          className="cursor-pointer text-left text-xl font-semibold leading-snug disabled:cursor-not-allowed"
-                          disabled={saving}
-                          onClick={() => toggle(gift.id, !chosen)}
+                        <label
+                          htmlFor={`gift-${gift.id}`}
+                          className="cursor-pointer text-xl font-semibold leading-snug"
                         >
                           {gift.name}
-                        </button>
+                        </label>
                         <p className="mt-2 min-h-16 text-base leading-snug text-muted-foreground">
                           {gift.description}
                         </p>
@@ -369,18 +346,6 @@ function GiftPicker({
                             </span>
                           )}
                         </p>
-                        {paidQuantity > 0 && !chosen && (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="mt-3"
-                            disabled={saving}
-                            onClick={() => toggle(gift.id, true)}
-                          >
-                            Presentear de novo
-                          </Button>
-                        )}
                         {chosen && (
                           <div className="mt-4 flex items-center gap-3">
                             <span className="text-sm text-muted-foreground">Quantidade</span>
