@@ -6,7 +6,7 @@ import { Check, CheckCircle2, Gift, Heart, Loader2, ArrowLeft } from "lucide-rea
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { formatMoney, selectionTotal } from "@/lib/gifts";
+import { featuredGiftNames, formatMoney, selectionTotal } from "@/lib/gifts";
 import { getGiftExperience, saveGiftSelection } from "@/lib/gifts.functions";
 import { createGiftCheckout } from "@/lib/payments.functions";
 import { paymentStatusLabel } from "@/lib/payments";
@@ -300,7 +300,7 @@ function GiftPicker({
                             onCheckedChange={(checked) => toggle(gift.id, checked === true)}
                           />
                         </span>
-                        {[5, 6].includes(gift.sort_order) && (
+                        {featuredGiftNames.includes(gift.name) && (
                           <span className="absolute bottom-3 left-3 rounded-sm bg-primary px-2.5 py-1 text-xs text-primary-foreground">
                             Mais escolhido
                           </span>
