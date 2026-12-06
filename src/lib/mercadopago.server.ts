@@ -47,7 +47,7 @@ export async function createCheckoutPreference(input: {
     })),
     external_reference: input.paymentId,
     back_urls: {
-      success: `${appUrl}/success?guestId=${encodeURIComponent(input.guestId)}`,
+      success: `${appUrl}/payment/success?external_reference=${input.paymentId}`,
       failure: `${appUrl}/payment/failure?external_reference=${input.paymentId}`,
       pending: `${appUrl}/payment/pending?external_reference=${input.paymentId}`,
     },
