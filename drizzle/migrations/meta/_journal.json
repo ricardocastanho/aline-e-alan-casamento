@@ -43,6 +43,13 @@
       "when": 1796253600000,
       "tag": "0006_revert_repeatable_gifts",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797991792247,
+      "tag": "0006_private_wedding_admin",
+      "breakpoints": true
     }
   ]
 }

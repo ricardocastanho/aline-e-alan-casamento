@@ -131,7 +131,7 @@ export function RsvpSection({ guestName, companions }: { guestName: string; comp
       setRegistered(true);
       setGuestId(result.guestId);
       setOpen(false);
-      await navigate({ to: "/success", search: { guestId: result.guestId } });
+      await navigate({ to: "/success", search: { guestId: result.guestId, edit: false } });
     } catch {
       setError("Não foi possível salvar sua resposta. Tente novamente em instantes.");
     } finally {

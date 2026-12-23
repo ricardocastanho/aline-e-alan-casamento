@@ -20,6 +20,7 @@ export type Database = {
           gift_id: string
           guest_id: string
           id: string
+          payment_id: string | null
           payment_status: string
           price_cents_at_selection: number
           updated_at: string
@@ -30,6 +31,7 @@ export type Database = {
           gift_id: string
           guest_id: string
           id?: string
+          payment_id?: string | null
           payment_status?: string
           price_cents_at_selection: number
           updated_at?: string
@@ -39,6 +41,7 @@ export type Database = {
           gift_id?: string
           guest_id?: string
           id?: string
+          payment_id?: string | null
           payment_status?: string
           price_cents_at_selection?: number
           updated_at?: string
@@ -56,6 +59,13 @@ export type Database = {
             columns: ["guest_id"]
             isOneToOne: false
             referencedRelation: "guests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gift_selections_payment_id_fkey"
+            columns: ["payment_id"]
+            isOneToOne: false
+            referencedRelation: "payments"
             referencedColumns: ["id"]
           },
         ]
@@ -124,6 +134,7 @@ export type Database = {
           is_companion: boolean
           name: string
           normalized_name: string
+          rsvp_completed: boolean
           updated_at: string
         }
         ComputedFields: never
@@ -135,6 +146,7 @@ export type Database = {
           is_companion?: boolean
           name: string
           normalized_name: string
+          rsvp_completed?: boolean
           updated_at?: string
         }
         Update: {
@@ -145,6 +157,7 @@ export type Database = {
           is_companion?: boolean
           name?: string
           normalized_name?: string
+          rsvp_completed?: boolean
           updated_at?: string
         }
         Relationships: [
@@ -157,11 +170,103 @@ export type Database = {
           },
         ]
       }
+      payments: {
+        Row: {
+          amount_cents: number
+          checkout_url: string | null
+          created_at: string
+          guest_id: string
+          id: string
+          mercado_pago_payment_id: string | null
+          mercado_pago_preference_id: string | null
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents: number
+          checkout_url?: string | null
+          created_at?: string
+          guest_id: string
+          id?: string
+          mercado_pago_payment_id?: string | null
+          mercado_pago_preference_id?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          amount_cents?: number
+          checkout_url?: string | null
+          created_at?: string
+          guest_id?: string
+          id?: string
+          mercado_pago_payment_id?: string | null
+          mercado_pago_preference_id?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payments_guest_id_fkey"
+            columns: ["guest_id"]
+            isOneToOne: false
+            referencedRelation: "guests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      wedding_admin_attempts: {
+        Row: {
+          attempts: number
+          key_hash: string
+          window_start: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts: number
+          key_hash: string
+          window_start: string
+        }
+        Update: {
+          attempts?: number
+          key_hash?: string
+          window_start?: string
+        }
+        Relationships: []
+      }
+      wedding_admin_sessions: {
+        Row: {
+          expires_at: string
+          token_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          expires_at: string
+          token_hash: string
+        }
+        Update: {
+          expires_at?: string
+          token_hash?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      apply_mercado_pago_payment: {
+        Args: { _mp_payment_id: string; _payment_id: string; _status: string }
+        Returns: Json
+      }
+      finalize_gift_payment_checkout: {
+        Args: {
+          _checkout_url: string
+          _payment_id: string
+          _preference_id: string
+        }
+        Returns: boolean
+      }
       get_rsvp: {
         Args: { _guest_name: string }
         Returns: {
@@ -171,6 +276,10 @@ export type Database = {
         }[]
       }
       normalize_guest_name: { Args: { _name: string }; Returns: string }
+      prepare_gift_payment: {
+        Args: { _guest_id: string; _token_hash: string }
+        Returns: Json
+      }
       replace_gift_selections: {
         Args: { _gift_ids: string[]; _guest_id: string; _token_hash: string }
         Returns: boolean
@@ -192,6 +301,11 @@ export type Database = {
         }
         Returns: string
       }
+      wedding_admin_dashboard: {
+        Args: { _offset: number; _search: string; _status: string }
+        Returns: Json
+      }
+      wedding_admin_take_attempt: { Args: { _key: string }; Returns: boolean }
     }
     Enums: {
       [_ in never]: never

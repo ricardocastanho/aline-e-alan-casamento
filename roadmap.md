@@ -1,4 +1,3 @@
-- [x] Add private gift access, gift catalog, and transactional selection storage.
-- [x] Seed ten gifts and create ten local placeholder illustrations.
-- [x] Redirect RSVP to a personalized gift page with selection summary and final thank-you.
-- [x] Verify saving, returning, skipping, privacy, and mobile layout.
+- [ ] Add server-only shared-password sessions, logout, and durable login-attempt limits.
+- [ ] Add private read-only RSVP totals, searchable list, and mobile dashboard.
+- [ ] Verify authentication, unauthorized data access, totals, filters, refresh, logout, and public invitation regression.
