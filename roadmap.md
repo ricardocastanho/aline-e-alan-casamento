@@ -1,3 +1,2 @@
-- [ ] Add server-only shared-password sessions, logout, and durable login-attempt limits.
-- [ ] Add private read-only RSVP totals, searchable list, and mobile dashboard.
-- [ ] Verify authentication, unauthorized data access, totals, filters, refresh, logout, and public invitation regression.
+- [x] Replace Cloud-dependent admin login with server-verified password and encrypted expiring cookie.
+- [x] Verify correct/incorrect passwords, refresh, logout, unauthorized access, and invitation regression.

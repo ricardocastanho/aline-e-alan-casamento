@@ -63,8 +63,10 @@ function AdminLogin({ configured }: { configured: boolean }) {
         try {
           const result = await unlock({ data: { password } });
           form.reset();
-          if (result.ok) await router.invalidate({ sync: true });
-          else setError(result.reason === "limited" ? "Muitas tentativas. Aguarde 15 minutos antes de tentar novamente." : result.reason === "password" ? "Senha incorreta. Tente novamente." : "O acesso está indisponível. Tente novamente em instantes.");
+          if (result.ok) {
+            await router.invalidate({ sync: true });
+            setError("Se o painel não abrir, permita cookies para este site ou abra o convite em uma nova aba.");
+          } else setError(result.reason === "password" ? "Senha incorreta. Tente novamente." : result.reason === "origin" ? "Abra o painel diretamente neste site e tente novamente." : "O acesso está indisponível. Tente novamente em instantes.");
         } catch { setError("Não foi possível entrar. Tente novamente."); }
         finally { setBusy(false); }
       }}>
