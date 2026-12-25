@@ -19,7 +19,7 @@ export const Route = createFileRoute("/admin")({
   gcTime: 0,
   pendingMs: 200,
   pendingComponent: () => <main className="grid min-h-screen place-content-center"><p role="status" className="flex items-center gap-3"><Loader2 className="animate-spin" /> Carregando painel…</p></main>,
-  errorComponent: ({ error, reset }) => <AdminError reset={reset} details={error instanceof Error ? error.message : "Erro inesperado ao abrir o painel."} />,
+  errorComponent: ({ error, reset }) => <AdminError reset={reset} details={error instanceof Error ? `Tipo: ${error.name}\nMensagem: ${error.message}\nPilha:\n${error.stack ?? "indisponível"}` : `Erro inesperado ao abrir o painel: ${String(error)}`} />,
   notFoundComponent: () => <p className="p-8">Painel não encontrado.</p>,
   head: () => ({ meta: [
     { title: "Painel privado | Aline e Alan" },
@@ -35,7 +35,18 @@ export const Route = createFileRoute("/admin")({
 
 function AdminError({ reset, details }: { reset: () => void; details: string }) {
   const router = useRouter();
-  return <main className="mx-auto grid min-h-screen max-w-3xl place-content-center gap-5 p-6 text-center"><h1 className="text-3xl">Não foi possível abrir o painel</h1><p>Tente novamente em instantes.</p><section aria-label="Detalhes do erro" className="min-w-0 rounded-lg border border-gold/40 bg-paper p-5 text-left"><h2 className="mb-3 text-lg font-semibold">Detalhes do erro</h2><pre role="alert" className="max-h-96 overflow-auto whitespace-pre-wrap break-words font-mono text-sm">{details.slice(0, 4000)}</pre><p className="mt-3 text-sm text-muted-foreground">Compartilhe estes detalhes para investigar. Dados de convidados, senhas e cookies não são incluídos nos diagnósticos do serviço.</p></section><Button onClick={async () => { await router.invalidate(); reset(); }}>Tentar novamente</Button></main>;
+  const [copied, setCopied] = useState(false);
+  return <main className="mx-auto grid min-h-screen w-full max-w-3xl content-center gap-5 p-6 text-center">
+    <h1 className="text-3xl">Não foi possível abrir o painel</h1>
+    <p>Tente novamente em instantes.</p>
+    <section aria-label="Detalhes do erro" className="min-w-0 rounded-lg border border-gold/40 bg-paper p-5 text-left">
+      <h2 className="mb-3 text-lg font-semibold">Detalhes do erro</h2>
+      <pre role="alert" className="max-h-[60vh] overflow-auto whitespace-pre-wrap break-words font-mono text-sm select-text">{details}</pre>
+      <Button variant="outline" className="mt-4" onClick={async () => { try { await navigator.clipboard.writeText(details); setCopied(true); } catch { setCopied(false); } }}>{copied ? "Copiado!" : "Copiar erro completo"}</Button>
+      <p className="mt-3 text-sm text-muted-foreground">Copie e compartilhe estes detalhes para investigar. Senhas e cookies não são incluídos.</p>
+    </section>
+    <Button onClick={async () => { await router.invalidate(); reset(); }}>Tentar novamente</Button>
+  </main>;
 }
 
 function AdminPage() {
