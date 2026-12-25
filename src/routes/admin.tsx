@@ -19,7 +19,7 @@ export const Route = createFileRoute("/admin")({
   gcTime: 0,
   pendingMs: 200,
   pendingComponent: () => <main className="grid min-h-screen place-content-center"><p role="status" className="flex items-center gap-3"><Loader2 className="animate-spin" /> Carregando painel…</p></main>,
-  errorComponent: ({ error, reset }) => <AdminError reset={reset} details={error instanceof Error ? `Tipo: ${error.name}\nMensagem: ${error.message}\nPilha:\n${error.stack ?? "indisponível"}` : `Erro inesperado ao abrir o painel: ${String(error)}`} />,
+  errorComponent: ({ error, reset }) => <AdminError reset={reset} details={errorDetails(error)} />,
   notFoundComponent: () => <p className="p-8">Painel não encontrado.</p>,
   head: () => ({ meta: [
     { title: "Painel privado | Aline e Alan" },
@@ -32,6 +32,10 @@ export const Route = createFileRoute("/admin")({
   ] }),
   component: AdminPage,
 });
+
+function errorDetails(caught: unknown) {
+  return caught instanceof Error ? `Tipo: ${caught.name}\nMensagem: ${caught.message}\nPilha:\n${caught.stack ?? "indisponível"}` : `Erro: ${String(caught)}`;
+}
 
 function AdminError({ reset, details }: { reset: () => void; details: string }) {
   const router = useRouter();
@@ -52,8 +56,9 @@ function AdminError({ reset, details }: { reset: () => void; details: string }) 
 function AdminPage() {
   const data = Route.useLoaderData();
   const router = useRouter();
-  if (data.authenticated && data.loadError) return <AdminError details={data.loadError} reset={() => { void router.invalidate(); }} />;
-  return data.authenticated ? <Dashboard dashboard={data.dashboard} /> : <AdminLogin configured={data.configured} />;
+  if (!data.authenticated) return <AdminLogin configured={data.configured} />;
+  if (data.dashboard) return <Dashboard dashboard={data.dashboard} />;
+  return <AdminError details={data.loadError ?? "Etapa: abrir o painel\nO serviço não retornou convidados nem detalhes do erro."} reset={() => { void router.invalidate(); }} />;
 }
 
 function AdminLogin({ configured }: { configured: boolean }) {
@@ -80,13 +85,13 @@ function AdminLogin({ configured }: { configured: boolean }) {
             await router.invalidate({ sync: true });
             setError("Se o painel não abrir, permita cookies para este site ou abra o convite em uma nova aba.");
           } else setError(result.reason === "password" ? "Senha incorreta. Tente novamente." : result.reason === "origin" ? "Abra o painel diretamente neste site e tente novamente." : "O acesso está indisponível. Tente novamente em instantes.");
-        } catch { setError("Não foi possível entrar. Tente novamente."); }
+        } catch (caught) { setError(`Não foi possível entrar. Tente novamente.\n${errorDetails(caught)}`); }
         finally { setBusy(false); }
       }}>
         <label htmlFor="admin-password" className="block text-lg font-semibold">Senha de acesso</label>
         <Input id="admin-password" name="password" type="password" autoComplete="current-password" required maxLength={512} className="h-12 bg-background/30" disabled={busy || !configured} />
         {!configured && <p role="alert">A senha de acesso ainda não foi configurada.</p>}
-        {error && <p role="alert" className="text-destructive">{error}</p>}
+        {error && <p role="alert" className="whitespace-pre-wrap break-words text-destructive select-text">{error}</p>}
         <Button className="h-12 w-full text-base" type="submit" disabled={busy || !configured || !ready}>{busy ? <><Loader2 className="animate-spin" /> Entrando…</> : "Entrar no painel"}</Button>
       </form>
       <p className="mt-6 text-sm text-muted-foreground">Acesso privado · Somente consulta</p>
@@ -111,9 +116,9 @@ function Dashboard({ dashboard }: { dashboard: import("zod").infer<typeof import
   return <main className="mx-auto min-h-screen max-w-7xl px-5 py-8 sm:px-10 sm:py-12">
     <header className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4 border-b border-gold/40 pb-7">
       <div className="min-w-0"><p className="font-script text-4xl sm:text-5xl">Aline e Alan</p><h1 className="mt-4 text-2xl font-semibold sm:text-3xl">Presenças no nosso grande dia</h1><p className="mt-2 text-muted-foreground">Painel privado · Somente consulta</p></div>
-      <Button variant="outline" disabled={leaving || !ready} onClick={async () => { setLeaving(true); setError(""); try { await logout(); await router.invalidate({ sync: true }); } catch { setError("Não foi possível sair. Tente novamente."); setLeaving(false); } }}><LogOut /> {leaving ? "Saindo…" : "Sair"}</Button>
+      <Button variant="outline" disabled={leaving || !ready} onClick={async () => { setLeaving(true); setError(""); try { await logout(); await router.invalidate({ sync: true }); } catch (caught) { setError(`Não foi possível sair. Tente novamente.\n${errorDetails(caught)}`); setLeaving(false); } }}><LogOut /> {leaving ? "Saindo…" : "Sair"}</Button>
     </header>
-    {error && <p role="alert" className="mt-4 text-destructive">{error}</p>}
+    {error && <p role="alert" className="mt-4 whitespace-pre-wrap break-words text-destructive select-text">{error}</p>}
     <section aria-label="Resumo de presenças" className="my-8 grid grid-cols-2 gap-3 lg:grid-cols-5">
       {cards.map(([label, value]) => <article key={label} className="rounded-lg border border-gold/30 bg-paper p-5 shadow-sm"><p className="text-base text-muted-foreground">{label}</p><p className="mt-3 text-4xl font-semibold tabular-nums">{value}</p></article>)}
     </section>
