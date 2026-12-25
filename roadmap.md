@@ -1,2 +1,2 @@
-- [x] Replace Cloud-dependent admin login with server-verified password and encrypted expiring cookie.
-- [x] Verify correct/incorrect passwords, refresh, logout, unauthorized access, and invitation regression.
+- [ ] Replace dashboard RPC with private direct-table counts and paginated guest reads.
+- [ ] Test totals, filters, host names, short-page handling, and password-protected browser access.
