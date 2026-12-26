@@ -16,9 +16,10 @@ function fixture(options: { empty?: boolean; fail?: boolean } = {}) {
       const filtered = url.searchParams.has("normalized_name") || url.searchParams.get("confirmed") === "eq.false";
       const count = options.empty ? 0 : url.searchParams.has("is_companion") ? 400 : url.searchParams.get("confirmed") === "eq.true" ? 900 : filtered ? 27 : 1400;
       if (init?.method === "HEAD") return new Response(null, { headers: { "content-range": `*/${count}` } });
+      if (url.searchParams.has("id")) return new Response(JSON.stringify([{ id: "host-id", name: "Host guest" }]), { headers: { "content-type": "application/json" } });
       const offset = Number(url.searchParams.get("offset") ?? 0);
       const length = Math.min(2, Number(url.searchParams.get("limit") ?? 25), count - offset);
-      const rows = Array.from({ length: Math.max(0, length) }, (_, index) => ({ id: `guest-${offset + index}`, name: `Guest ${offset + index}`, is_companion: true, confirmed: false, rsvp_completed: true, host: { name: "Host guest" } }));
+      const rows = Array.from({ length: Math.max(0, length) }, (_, index) => ({ id: `guest-${offset + index}`, name: `Guest ${offset + index}`, is_companion: true, confirmed: false, rsvp_completed: true, host_guest_id: "host-id" }));
       return new Response(JSON.stringify(rows), { headers: { "content-type": "application/json" } });
     } },
   });
@@ -32,7 +33,8 @@ test("dashboard builds complete totals beyond 1000 rows and fills a page despite
   assert.equal(dashboard.rows.length, 25);
   assert.equal(dashboard.rows[24]?.id, "guest-24");
   assert.equal(dashboard.rows[0]?.host_name, "Host guest");
-  assert.ok(requests.filter((url) => url.searchParams.has("order")).every((url) => url.searchParams.get("order") === "name.asc,id.asc"));
+  assert.ok(requests.filter((url) => url.searchParams.has("order") && !url.searchParams.has("id")).every((url) => url.searchParams.get("order") === "name.asc,id.asc"));
+  assert.ok(requests.every((url) => !url.searchParams.get("select")?.includes("!")), "host lookup must not depend on cached relationships");
 });
 
 test("name and pending filters apply to count and rows without changing overall totals", async () => {

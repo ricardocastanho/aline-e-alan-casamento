@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import { z } from "zod";
+import type { z } from "zod";
 import { adminDashboardSchema, adminQuerySchema } from "./admin";
 
 // Match the stored names without invoking normalize_guest_name or any other RPC.
@@ -35,20 +35,26 @@ export async function loadAdminDashboard(client: SupabaseClient<Database>, query
     if (count === null) throw new Error("O serviço não retornou a contagem de convidados.");
     return count;
   });
-  const rows: z.infer<typeof adminDashboardSchema>["rows"] = [];
+  const guests: Pick<Database["public"]["Tables"]["guests"]["Row"], "id" | "name" | "is_companion" | "confirmed" | "rsvp_completed" | "host_guest_id">[] = [];
   const offset = (query.page - 1) * 25;
-  while (rows.length < 25 && offset + rows.length < matching) {
-    let request = client.from("guests").select("id, name, is_companion, confirmed, rsvp_completed, host:guests!guests_host_guest_id_fkey(name)");
+  while (guests.length < 25 && offset + guests.length < matching) {
+    let request = client.from("guests").select("id, name, is_companion, confirmed, rsvp_completed, host_guest_id");
     if (query.q) request = request.ilike("normalized_name", adminSearchPattern(query.q));
     if (query.status !== "all") request = request.eq("confirmed", query.status === "confirmed");
-    const result = checked(await request.order("name").order("id").range(offset + rows.length, offset + 24), "guests: lista e responsável pelo convite");
+    const result = checked(await request.order("name").order("id").range(offset + guests.length, offset + 24), "guests: lista de convidados");
     if (!result.data?.length) break;
-    for (const { host, ...guest } of result.data) {
-      // Self-relation metadata can type this many-to-one result as an array.
-      const parsedHost = z.union([z.object({ name: z.string() }), z.array(z.object({ name: z.string() })), z.null()]).parse(host);
-      rows.push({ ...guest, host_name: (Array.isArray(parsedHost) ? parsedHost[0]?.name : parsedHost?.name) ?? null });
-    }
+    guests.push(...result.data);
     // Advance by actual rows received, even if the service caps responses below 25.
   }
+  const hostIds = [...new Set(guests.flatMap((guest) => guest.host_guest_id ? [guest.host_guest_id] : []))];
+  const hosts = new Map<string, string>();
+  let hostOffset = 0;
+  while (hostOffset < hostIds.length) {
+    const result = checked(await client.from("guests").select("id, name").in("id", hostIds).order("id").range(hostOffset, hostIds.length - 1), "guests: responsáveis pelo convite");
+    if (!result.data?.length) break;
+    for (const host of result.data) hosts.set(host.id, host.name);
+    hostOffset += result.data.length;
+  }
+  const rows = guests.map(({ host_guest_id, ...guest }) => ({ ...guest, host_name: host_guest_id ? hosts.get(host_guest_id) ?? null : null }));
   return adminDashboardSchema.parse({ stats: { total, primary_guests: total - companions, companions, confirmed, pending: total - confirmed }, matching, rows });
 }

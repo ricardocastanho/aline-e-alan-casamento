@@ -1,2 +1,2 @@
-- [ ] Replace dashboard RPC with private direct-table counts and paginated guest reads.
-- [ ] Test totals, filters, host names, short-page handling, and password-protected browser access.
+- [x] Replace dashboard RPC with private direct-table counts and paginated guest reads.
+- [x] Test totals, filters, host names, short-page handling, and password-protected browser access.
